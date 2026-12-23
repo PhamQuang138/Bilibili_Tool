@@ -61,8 +61,8 @@
               <label>Cookie Trình duyệt (Tùy chọn)</label>
               <select id="dlCookie">
                 <option value="" selected>🔓 Không cần (Mặc định)</option>
-                <option value="edge">🌐 Microsoft Edge (Mở khóa VIP/Douyin)</option>
-                <option value="chrome">🌐 Google Chrome</option>
+                <option value="edge">🌐 Microsoft Edge (Mở khóa VIP — tắt Edge trước)</option>
+                <option value="chrome">🌐 Google Chrome (Tắt Chrome trước)</option>
                 <option value="firefox">🦊 Mozilla Firefox</option>
                 <option value="file">📄 File cookies.txt trong thư mục tool</option>
               </select>
@@ -194,8 +194,8 @@
 
           <div class="row-2 mt-8">
             <div>
-              <label>Dòng chữ lớn 1 (3–4 từ cực gắt)</label>
-              <input id="thLine1" type="text" value="BÍ CẢNH TU TIÊN" oninput="renderThumbCanvas()" />
+              <label>Dòng chữ lớn 1 (Để trống nếu chỉ lấy ảnh sạch)</label>
+              <input id="thLine1" type="text" value="" placeholder="VD: TIÊU ĐỀ DÒNG 1" oninput="renderThumbCanvas()" />
             </div>
             <div>
               <label>Màu dòng 1</label>
@@ -210,8 +210,8 @@
 
           <div class="row-2 mt-8">
             <div>
-              <label>Dòng chữ lớn 2</label>
-              <input id="thLine2" type="text" value="LẬT KÈO CỰC GẮT!" oninput="renderThumbCanvas()" />
+              <label>Dòng chữ lớn 2 (Tùy chọn)</label>
+              <input id="thLine2" type="text" value="" placeholder="VD: TIÊU ĐỀ DÒNG 2" oninput="renderThumbCanvas()" />
             </div>
             <div>
               <label>Màu dòng 2</label>
@@ -227,7 +227,7 @@
           <div class="row-2 mt-8">
             <div>
               <label>Nhãn góc trái trên (Để trống để ẩn)</label>
-              <input id="thBadgeLeft" type="text" value="TẬP 1 • VIETSUB" oninput="renderThumbCanvas()" />
+              <input id="thBadgeLeft" type="text" value="" placeholder="VD: FULL HD • PHẦN 1" oninput="renderThumbCanvas()" />
             </div>
             <div>
               <label>Tag kênh góc phải trên (Để trống để ẩn)</label>
@@ -298,8 +298,8 @@
 
           <div class="row-2 mt-12">
             <div>
-              <label>Tên bộ phim</label>
-              <input id="spBaseName" type="text" placeholder="VD: TuTien_Tap" />
+              <label>Tên bộ video / series</label>
+              <input id="spBaseName" type="text" placeholder="VD: Video_Phan" />
             </div>
             <div>
               <label>Độ dài mỗi tập (phút, 1–180p)</label>

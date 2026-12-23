@@ -132,6 +132,36 @@ app.post('/api/video/inspect', async (req, res) => {
   }
 });
 
+// ---------------- 2B. Same-Origin Cover Image Proxy (Fixes CORS in Thumbnail Canvas) ----------------
+app.get('/api/proxy-image', async (req, res) => {
+  try {
+    const rawUrl = String(req.query.url || '').trim();
+    if (!/^https?:\/\//i.test(rawUrl)) {
+      return res.status(400).send('Invalid image URL');
+    }
+    const referer = /hdslb\.com|bilibili\.com/i.test(rawUrl)
+      ? 'https://www.bilibili.com/'
+      : /douyin|byteimg|snssdk/i.test(rawUrl)
+      ? 'https://www.douyin.com/'
+      : undefined;
+    const resp = await fetch(rawUrl, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        ...(referer ? { Referer: referer } : {}),
+      },
+    });
+    if (!resp.ok) return res.status(resp.status).send('Upstream image fetch failed');
+    const ctype = resp.headers.get('content-type') || 'image/jpeg';
+    const buf = Buffer.from(await resp.arrayBuffer());
+    res.setHeader('Content-Type', ctype);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buf);
+  } catch (err) {
+    res.status(502).send(err.message);
+  }
+});
+
 // ---------------- 3. Download Bilibili / Douyin Video ----------------
 app.post('/api/download', async (req, res) => {
   const {

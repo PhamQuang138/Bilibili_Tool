@@ -102,13 +102,14 @@ async function inspectFirstUrl() {
     box.classList.remove('hidden');
     const mins = Math.floor((info.duration || 0) / 60);
     const secs = Math.round((info.duration || 0) % 60);
+    const proxyThumb = info.thumbnail ? `/api/proxy-image?url=${encodeURIComponent(info.thumbnail)}` : '';
     box.innerHTML = `
-      ${info.thumbnail ? `<img src="${esc(info.thumbnail)}" referrerpolicy="no-referrer" alt="cover" />` : ''}
+      ${proxyThumb ? `<img src="${esc(proxyThumb)}" alt="cover" />` : ''}
       <div style="flex:1;min-width:0">
         <div style="font-size:0.74rem;color:#38bdf8;font-weight:800;text-transform:uppercase">${esc(info.platform)} • ${mins}p${secs}s ${info.uploader ? '• ' + esc(info.uploader) : ''}</div>
         <div style="font-weight:800;margin:4px 0;word-break:break-word">${esc(info.title)}</div>
         <div class="muted">Độ phân giải hỗ trợ: ${info.resolutions?.length ? info.resolutions.map((h) => h + 'p').join(', ') : 'HD Auto'}</div>
-        ${info.thumbnail ? `<button class="btn secondary mt-8" style="padding:4px 10px;font-size:0.76rem" onclick="useExternalCoverInThumb('${esc(info.thumbnail)}')">🖼️ Đưa Ảnh Bìa Này Sang Xưởng Thumbnail</button>` : ''}
+        ${proxyThumb ? `<button class="btn secondary mt-8" style="padding:4px 10px;font-size:0.76rem" onclick="useExternalCoverInThumb('${esc(proxyThumb)}')">🖼️ Đưa Ảnh Bìa Này Sang Xưởng Thumbnail</button>` : ''}
       </div>
     `;
   } catch (err) {
@@ -120,16 +121,17 @@ async function inspectFirstUrl() {
 }
 
 function useExternalCoverInThumb(imgUrl) {
+  const srcUrl = /^https?:\/\//i.test(imgUrl)
+    ? `/api/proxy-image?url=${encodeURIComponent(imgUrl)}`
+    : imgUrl;
   const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.referrerPolicy = 'no-referrer';
   img.onload = () => {
     thumbBgImg = img;
     switchTab('thumbnail');
     renderThumbCanvas();
   };
-  img.onerror = () => alert('Không nạp trực tiếp được ảnh bìa từ CDN gốc — hãy bấm Tải Video trước để lưu sẵn cover_original.jpg!');
-  img.src = imgUrl;
+  img.onerror = () => alert('Không nạp được ảnh bìa — hãy thử bấm Tải Video để lưu sẵn cover_original.jpg!');
+  img.src = srcUrl;
 }
 
 async function startBatchDownload() {
@@ -492,13 +494,18 @@ function renderThumbCanvas() {
     ctx.fillText('Chọn video để cắt khung hình hoặc tải ảnh lên', W / 2, H / 2 - 20);
   }
 
-  // 2. Cinematic bottom shadow gradient for razor-sharp headline readability
-  const grad = ctx.createLinearGradient(0, H * 0.44, 0, H);
-  grad.addColorStop(0, 'rgba(4, 8, 18, 0)');
-  grad.addColorStop(0.55, 'rgba(4, 8, 18, 0.58)');
-  grad.addColorStop(1, 'rgba(4, 8, 18, 0.90)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, H * 0.44, W, H * 0.56);
+  const line1 = $('thLine1').value.trim();
+  const line2 = $('thLine2').value.trim();
+
+  // 2. Cinematic bottom shadow gradient ONLY when headline text is present
+  if (line1 || line2) {
+    const grad = ctx.createLinearGradient(0, H * 0.44, 0, H);
+    grad.addColorStop(0, 'rgba(4, 8, 18, 0)');
+    grad.addColorStop(0.55, 'rgba(4, 8, 18, 0.58)');
+    grad.addColorStop(1, 'rgba(4, 8, 18, 0.90)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, H * 0.44, W, H * 0.56);
+  }
 
   const scaleFactor = W / 1280;
   const fontFamily = `"${$('thFont').value}", "Segoe UI", sans-serif`;
@@ -552,8 +559,6 @@ function renderThumbCanvas() {
   }
 
   // 5. Big Bold 2-Line High-CTR Headline
-  const line1 = $('thLine1').value.trim();
-  const line2 = $('thLine2').value.trim();
   const baseSize = Math.round(Number($('thFontSize').value || 86) * scaleFactor);
   const yPct = Number($('thTextY').value || 78) / 100;
   const align = $('thAlign').value;

@@ -16,7 +16,7 @@ Bộ công cụ Web App chạy **100% trên máy cá nhân (Localhost, Không c�
 ### 2. 🖼️ Xưởng Cắt Ảnh & Thiết Kế Thumbnail CTR Cao
 - **Cắt khung hình siêu nét**: Tự động trích **6 khung hình HD** rải đều toàn video, hoặc phát video trực tiếp và bấm **`📸 Chụp Đúng Khung Đang Xem`**, hoặc nạp thẳng **ảnh bìa gốc** (`cover_original.jpg`) hay ảnh/video MP4 bất kỳ từ máy tính.
 - **Nút 1-Click `✨ Tự Zoom Che Logo Góc & Phụ Đề Đáy`**: Phóng to & căn khung thông minh để che sạch logo Bilibili/Douyin ở góc trên và phụ đề cứng ở đáy; hỗ trợ kéo thả chuột trực tiếp trên khung ảnh + chỉnh độ sáng, tương phản, độ rực màu.
-- **Thiết kế chữ Hook 2 dòng chuẩn YouTube / Shorts / TikTok**: Font tiếng Việt đậm nét không lỗi dấu (*Be Vietnam Pro, Montserrat, Anton, Oswald*), viền đen + đổ bóng sâu + lớp phủ gradient điện ảnh, Badge tập góc trái (`TẬP 1 • VIETSUB`), Tag kênh góc phải.
+- **Thiết kế chữ Hook 2 dòng chuẩn YouTube / Shorts / TikTok**: Font tiếng Việt đậm nét không lỗi dấu (*Be Vietnam Pro, Montserrat, Anton, Oswald*), viền đen + đổ bóng sâu + lớp phủ gradient điện ảnh, Badge góc trái (`FULL HD • PHẦN 1`), Tag kênh góc phải (để trống nếu chỉ muốn xuất ảnh sạch).
 - Xuất ảnh chuẩn **`1280×720` (YouTube)**, **`1920×1080` (Full HD)** hoặc **`1080×1920` (TikTok / Shorts / Reels 9:16)** dưới dạng `JPG` / `PNG` (tải về máy hoặc lưu thẳng vào thư mục video).
 
 ### 3. ✂️ Tách Phim Dài (Tới 25GB / 7–10 Tiếng) & Cắt Clip Dọc 9:16
