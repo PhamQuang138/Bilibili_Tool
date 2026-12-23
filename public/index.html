@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bilibili & Douyin Tool · Tải Video HD Không Logo & Xưởng Thumbnail CTR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Be+Vietnam+Pro:wght@500;700;800;900&family=Montserrat:wght@700;800;900&family=Oswald:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">⚡</div>
+      <div>
+        <h1>Bilibili &amp; Douyin Studio</h1>
+        <p>Tải Video HD Không Logo • Cắt Khung Hình &amp; Thiết Kế Thumbnail CTR • Tách Phim Dài</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="badgeTools" class="pill">⏳ Đang kiểm tra FFmpeg &amp; yt-dlp...</span>
+      <span class="pill ok">💯 100% Local • Không Cần API Key</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="download" onclick="switchTab('download')">⬇️ 1. Tải Bilibili &amp; Douyin</button>
+    <button class="tab-btn" data-tab="thumbnail" onclick="switchTab('thumbnail')">🖼️ 2. Cắt Ảnh &amp; Làm Thumbnail</button>
+    <button class="tab-btn" data-tab="splitter" onclick="switchTab('splitter')">✂️ 3. Cắt Tập Phim &amp; Clip 9:16</button>
+    <button class="tab-btn" data-tab="library" onclick="switchTab('library')">📂 4. Kho Video &amp; Ảnh (<span id="libCount">0</span>)</button>
+  </nav>
+
+  <main class="container">
+    <!-- ========================================== -->
+    <!-- TAB 1: TẢI VIDEO BILIBILI & DOUYIN         -->
+    <!-- ========================================== -->
+    <section id="tab-download" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>⬇️ Tải Video Bilibili &amp; Douyin (Đơn hoặc Hàng Loạt)</h2>
+          <p class="muted">
+            Hỗ trợ dán trực tiếp link hoặc <b>nguyên đoạn văn bản chia sẻ</b> từ app Bilibili (<code>bilibili.com</code>, <code>b23.tv</code>) và Douyin (<code>v.douyin.com</code>, <code>douyin.com</code> — tự động bóc bản <b>HD không watermark</b>). Mỗi dòng 1 link nếu muốn tải hàng loạt!
+          </p>
+
+          <label class="mt-12">Dán 1 hoặc nhiều link Bilibili / Douyin (mỗi dòng 1 link)</label>
+          <textarea id="dlUrls" rows="4" placeholder="VD1: https://www.bilibili.com/video/BV1xxxxxx/&#10;VD2: 7.41 复制打开抖音，看看【作品】 https://v.douyin.com/iABCDEF/"></textarea>
+
+          <div class="row-3 mt-12">
+            <div>
+              <label>Chất lượng tối đa</label>
+              <select id="dlQuality">
+                <option value="2160">🌟 4K Ultra HD (2160p)</option>
+                <option value="1080" selected>🎬 Full HD (1080p — Chuẩn nhất)</option>
+                <option value="720">📺 HD (720p — Nhẹ máy)</option>
+                <option value="480">⚡ SD (480p — Tải nhanh)</option>
+                <option value="audio">🎵 Chỉ tách nhạc / âm thanh (.MP3)</option>
+              </select>
+            </div>
+            <div>
+              <label>Cookie Trình duyệt (Tùy chọn)</label>
+              <select id="dlCookie">
+                <option value="" selected>🔓 Không cần (Mặc định)</option>
+                <option value="edge">🌐 Microsoft Edge (Mở khóa VIP/Douyin)</option>
+                <option value="chrome">🌐 Google Chrome</option>
+                <option value="firefox">🦊 Mozilla Firefox</option>
+                <option value="file">📄 File cookies.txt trong thư mục tool</option>
+              </select>
+            </div>
+            <div>
+              <label>Tên thư mục lưu (Tùy chọn)</label>
+              <input id="dlCustomName" type="text" placeholder="Để trống = lấy theo tên video" />
+            </div>
+          </div>
+
+          <div class="btn-row mt-12">
+            <button id="btnInspect" class="btn secondary" onclick="inspectFirstUrl()">🔍 Xem Trước Thông Tin &amp; Ảnh Bìa</button>
+            <button id="btnDownload" class="btn pink" style="flex:1" onclick="startBatchDownload()">⬇️ Tải Ngay Về Máy</button>
+          </div>
+
+          <div id="inspectBox" class="inspect-card hidden"></div>
+
+          <div class="progress-wrap">
+            <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:5px">
+              <span id="progLabel">Sẵn sàng tải video</span>
+              <b id="progPct">0%</b>
+            </div>
+            <div class="progress-bar-bg">
+              <div id="progFill" class="progress-bar-fill"></div>
+            </div>
+            <div id="logBox" class="log-box"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>✅ Kết Quả Vừa Tải Trong Phiên Này</h2>
+          <p class="muted">Tải xong có thể bấm 1 nút chuyển thẳng sang <b>Xưởng Cắt Ảnh &amp; Thiết Kế Thumbnail</b> hoặc <b>Cắt Tập Phim</b> ngay lập tức.</p>
+          <div id="recentDownloads" class="mt-12" style="display:flex;flex-direction:column;gap:12px">
+            <div class="muted">Chưa có video nào vừa tải trong phiên này.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: CẮT ẢNH & THIẾT KẾ THUMBNAIL CTR   -->
+    <!-- ========================================== -->
+    <section id="tab-thumbnail" class="tab-panel">
+      <div class="grid-thumb">
+        <!-- Cột trái: Nguồn ảnh & Điều khiển -->
+        <div class="card">
+          <h2>✂️ 1. Chọn Video &amp; Cắt Khung Hình HD</h2>
+          <label class="mt-8">Chọn video đã tải trong kho</label>
+          <div class="btn-row">
+            <select id="thFolderSelect" style="flex:1" onchange="onThumbVideoChange()">
+              <option value="">-- Chọn video trong downloads/ --</option>
+            </select>
+            <button class="btn primary" onclick="extractAutoFrames()">✂️ Cắt 6 Khung</button>
+          </div>
+
+          <div id="thVideoPlayerWrap" class="hidden mt-8">
+            <video id="thVideoPlayer" controls style="width:100%;max-height:190px;border-radius:10px;background:#000"></video>
+            <div class="btn-row mt-8">
+              <button class="btn success" style="flex:1" onclick="captureCurrentVideoFrame()">📸 Chụp Đúng Khung Đang Xem</button>
+              <button class="btn secondary" onclick="loadOriginalCoverIntoCanvas()">🖼️ Lấy Ảnh Bìa Gốc</button>
+            </div>
+          </div>
+
+          <label class="mt-12">Hoặc tải ảnh / video MP4 bất kỳ từ máy tính</label>
+          <input type="file" accept="image/*,video/*" onchange="handleLocalThumbFile(this)" />
+
+          <div id="thFramesStrip" class="frames-strip"></div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0" />
+
+          <h2>🔍 2. Zoom Che Logo Bilibili/Douyin &amp; Chỉnh Màu</h2>
+          <div class="btn-row mt-8">
+            <button class="btn pink" style="flex:1" onclick="applySmartHideLogoZoom()">✨ Tự Zoom Che Logo Góc &amp; Phụ Đề Đáy</button>
+            <button class="btn secondary" onclick="resetZoomAndColor()">↺ Reset 100%</button>
+          </div>
+
+          <div class="row-3 mt-8">
+            <div>
+              <label>Phóng to: <span id="lblZoom">100</span>%</label>
+              <input id="thZoom" type="range" min="100" max="175" value="100" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Dịch ngang X: <span id="lblPanX">0</span>%</label>
+              <input id="thPanX" type="range" min="-45" max="45" value="0" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Dịch dọc Y: <span id="lblPanY">0</span>%</label>
+              <input id="thPanY" type="range" min="-45" max="45" value="0" oninput="renderThumbCanvas()" />
+            </div>
+          </div>
+
+          <div class="row-3 mt-8">
+            <div>
+              <label>Tương phản: <span id="lblContrast">110</span>%</label>
+              <input id="thContrast" type="range" min="85" max="145" value="110" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Độ rực màu: <span id="lblSat">115</span>%</label>
+              <input id="thSat" type="range" min="80" max="160" value="115" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Độ sáng: <span id="lblBright">102</span>%</label>
+              <input id="thBright" type="range" min="75" max="135" value="102" oninput="renderThumbCanvas()" />
+            </div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0" />
+
+          <h2>✍️ 3. Thiết Kế Chữ Hook &amp; Badge CTR Cao</h2>
+          <div class="row-2 mt-8">
+            <div>
+              <label>Tỷ lệ xuất ảnh</label>
+              <select id="thAspect" onchange="onThumbAspectChange()">
+                <option value="1280x720" selected>📺 YouTube 16:9 (1280×720 Chuẩn)</option>
+                <option value="1920x1080">🌟 YouTube Full HD (1920×1080)</option>
+                <option value="1080x1920">📱 TikTok / Shorts / Reels 9:16 (1080×1920)</option>
+              </select>
+            </div>
+            <div>
+              <label>Font chữ Tiếng Việt đậm nét</label>
+              <select id="thFont" onchange="renderThumbCanvas()">
+                <option value="Be Vietnam Pro" selected>Be Vietnam Pro (Đậm Nét Chuẩn Việt)</option>
+                <option value="Montserrat">Montserrat Black (Hiện Đại)</option>
+                <option value="Anton">Anton Impact (Chữ Cao Gắt)</option>
+                <option value="Oswald">Oswald Bold (Gọn Sắc)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-2 mt-8">
+            <div>
+              <label>Dòng chữ lớn 1 (3–4 từ cực gắt)</label>
+              <input id="thLine1" type="text" value="BÍ CẢNH TU TIÊN" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Màu dòng 1</label>
+              <select id="thColor1" onchange="renderThumbCanvas()">
+                <option value="#ffdc2d" selected>🟡 Vàng Hoàng Kim (#ffdc2d)</option>
+                <option value="#ffffff">⚪ Trắng Tinh (#ffffff)</option>
+                <option value="#ff3b30">🔴 Đỏ Rực (#ff3b30)</option>
+                <option value="#22d3ee">🔵 Xanh Băng (#22d3ee)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-2 mt-8">
+            <div>
+              <label>Dòng chữ lớn 2</label>
+              <input id="thLine2" type="text" value="LẬT KÈO CỰC GẮT!" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Màu dòng 2</label>
+              <select id="thColor2" onchange="renderThumbCanvas()">
+                <option value="#ffffff" selected>⚪ Trắng Tinh (#ffffff)</option>
+                <option value="#ffdc2d">🟡 Vàng Hoàng Kim (#ffdc2d)</option>
+                <option value="#22d3ee">🔵 Xanh Băng (#22d3ee)</option>
+                <option value="#ff3b30">🔴 Đỏ Rực (#ff3b30)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-2 mt-8">
+            <div>
+              <label>Nhãn góc trái trên (Để trống để ẩn)</label>
+              <input id="thBadgeLeft" type="text" value="TẬP 1 • VIETSUB" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Tag kênh góc phải trên (Để trống để ẩn)</label>
+              <input id="thBadgeRight" type="text" value="" placeholder="VD: TÊN KÊNH CỦA BẠN" oninput="renderThumbCanvas()" />
+            </div>
+          </div>
+
+          <div class="row-3 mt-8">
+            <div>
+              <label>Cỡ chữ: <span id="lblFontSize">86</span>px</label>
+              <input id="thFontSize" type="range" min="44" max="135" value="86" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Vị trí dọc chữ: <span id="lblTextY">78</span>%</label>
+              <input id="thTextY" type="range" min="20" max="92" value="78" oninput="renderThumbCanvas()" />
+            </div>
+            <div>
+              <label>Căn lề chữ</label>
+              <select id="thAlign" onchange="renderThumbCanvas()">
+                <option value="center" selected>Căn giữa</option>
+                <option value="left">Căn trái</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cột phải: Xem trước trực tiếp Canvas & Xuất File -->
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <h2>🖼️ Bản Xem Trước Trực Tiếp (Kéo chuột trên ảnh để căn khung)</h2>
+              <span class="muted">Độ phân giải chuẩn sắc nét • Tự tối nền đáy làm nổi chữ</span>
+            </div>
+            <div class="btn-row">
+              <button class="btn primary" onclick="downloadThumbnail('jpeg')">⬇️ Tải JPG (&lt;2MB Chuẩn YT)</button>
+              <button class="btn secondary" onclick="downloadThumbnail('png')">⬇️ Tải PNG Nét Cao</button>
+              <button class="btn success" onclick="saveThumbnailToFolder()">💾 Lưu Vào Thư Mục Video</button>
+            </div>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="thumbCanvas" width="1280" height="720"></canvas>
+          </div>
+          <div id="thSaveStatus" class="muted"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: CẮT TẬP PHIM DÀI & CLIP 9:16        -->
+    <!-- ========================================== -->
+    <section id="tab-splitter" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>✂️ A. Tách Phim Dài Bilibili Thành Nhiều Tập Nhỏ (Giữ 100% Độ Nét)</h2>
+          <p class="muted">Dùng FFmpeg stream-copy siêu tốc: phim dài 2–10 tiếng (lên tới 25GB) cũng cắt xong chỉ trong vài chục giây mà không giảm 1% chất lượng hình/tiếng.</p>
+
+          <label class="mt-12">Cách 1: Dán đường dẫn file phim nặng trên máy (Khuyên dùng cho phim &gt;2GB)</label>
+          <input id="spLocalPath" type="text" placeholder="VD: D:\Phim\Bilibili_Full_7Tieng.mp4" />
+
+          <label class="mt-8">Cách 2: Hoặc chọn video đã tải sẵn trong kho</label>
+          <select id="spFolderSelect">
+            <option value="">-- Chọn video trong downloads/ --</option>
+          </select>
+
+          <label class="mt-8">Cách 3: Hoặc upload file MP4 từ máy (Tối đa 25GB)</label>
+          <input id="spUploadFile" type="file" accept="video/*" />
+
+          <div class="row-2 mt-12">
+            <div>
+              <label>Tên bộ phim</label>
+              <input id="spBaseName" type="text" placeholder="VD: TuTien_Tap" />
+            </div>
+            <div>
+              <label>Độ dài mỗi tập (phút, 1–180p)</label>
+              <input id="spMinutes" type="number" min="1" max="180" value="20" />
+            </div>
+          </div>
+
+          <button id="btnSplit" class="btn primary mt-12" style="width:100%" onclick="runSplitEpisodes()">✂️ Bắt Đầu Tách Thành Các Tập Nhỏ</button>
+          <div id="spResult" class="mt-12"></div>
+        </div>
+
+        <div class="card">
+          <h2>📱 B. Cắt Đoạn Clip Ngắn / Xuất Khung Dọc 9:16 (Shorts / Reels / TikTok)</h2>
+          <p class="muted">Cắt nhanh một trích đoạn hay nhất từ video đã tải theo mốc giây hoặc <code>phút:giây</code>, xuất nguyên khung ngang 16:9 hoặc đóng khung dọc 9:16 nền mờ viền vàng.</p>
+
+          <label class="mt-12">Chọn video nguồn trong kho</label>
+          <select id="clFolderSelect">
+            <option value="">-- Chọn video trong downloads/ --</option>
+          </select>
+
+          <div class="row-2 mt-12">
+            <div>
+              <label>Bắt đầu (giây hoặc mm:ss)</label>
+              <input id="clStart" type="text" value="00:10" placeholder="VD: 01:30 hoặc 90" />
+            </div>
+            <div>
+              <label>Kết thúc (giây hoặc mm:ss)</label>
+              <input id="clEnd" type="text" value="01:05" placeholder="VD: 02:25 hoặc 145" />
+            </div>
+          </div>
+
+          <label class="mt-12">Định dạng xuất</label>
+          <select id="clMode">
+            <option value="copy_169">⚡ Giữ nguyên khung gốc (Lossless Copy — Cắt trong 1 giây)</option>
+            <option value="vertical_916">📱 Chuyển sang dọc 9:16 (Nền mờ điện ảnh + Viền vàng cho Shorts/Reels/TikTok)</option>
+          </select>
+
+          <button id="btnClip" class="btn pink mt-12" style="width:100%" onclick="runCutClip()">🎬 Xuất Đoạn Clip Ngay</button>
+          <div id="clResult" class="mt-12"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: KHO VIDEO & ẢNH ĐÃ TẢI              -->
+    <!-- ========================================== -->
+    <section id="tab-library" class="tab-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <div>
+          <h2 style="margin:0">📂 Kho Video, Tập Phim &amp; Thumbnail Trong <code>downloads/</code></h2>
+          <span id="libPathLabel" class="muted"></span>
+        </div>
+        <button class="btn secondary" onclick="loadLibrary()">🔄 Làm Mới Danh Sách</button>
+      </div>
+      <div id="libGrid" class="lib-grid"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
