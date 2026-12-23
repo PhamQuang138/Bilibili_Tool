@@ -273,11 +273,10 @@ async function downloadRangeStreamToFile(url, headers, destPath, label, logger, 
 }
 
 /**
- * Fallback watermark-free Douyin resolver via mobile share page (iesdouyin.com) + TikWM public API fallback
- * when Douyin blocks cookieless desktop requests!
+ * Fast, cookieless Douyin metadata + No-Watermark HD URL parser via mobile share page (iesdouyin.com).
+ * Avoids Windows Chrome/Edge cookie DB locks completely!
  */
-async function tryDouyinDirectNoWatermark(rawUrl, jobDir, logger = null) {
-  // Step 1: Resolve shortlink (v.douyin.com/...) to extract aweme video ID
+async function resolveDouyinDirectInfo(rawUrl) {
   let resolvedUrl = rawUrl;
   try {
     const r = await fetch(rawUrl, {
@@ -291,51 +290,104 @@ async function tryDouyinDirectNoWatermark(rawUrl, jobDir, logger = null) {
     resolvedUrl.match(/\/(?:video|note)\/(\d{15,22})/) ||
     resolvedUrl.match(/[?&]modal_id=(\d{15,22})/);
   const videoId = idMatch ? idMatch[1] : '';
+  if (!videoId) return null;
 
+  try {
+    const shareRes = await fetch(`https://www.iesdouyin.com/share/video/${videoId}/`, {
+      headers: {
+        'User-Agent': MOBILE_UA,
+        Referer: 'https://www.douyin.com/',
+      },
+    });
+    const html = await shareRes.text();
+    const routerMatch = html.match(/window\._ROUTER_DATA\s*=\s*(\{[\s\S]*?\})<\/script>/);
+    if (!routerMatch) return null;
+
+    const routerJson = JSON.parse(routerMatch[1]);
+    const loader = routerJson?.loaderData || {};
+    // Note: loaderData contains 'video_layout' ({}) BEFORE 'video_(id)/page' — always match by item_list!
+    const pageData = Object.values(loader).find(
+      (v) => v && v.videoInfoRes && Array.isArray(v.videoInfoRes.item_list) && v.videoInfoRes.item_list.length > 0
+    );
+    const item = pageData?.videoInfoRes?.item_list?.[0];
+    const rawPlayUrl = item?.video?.play_addr?.url_list?.[0];
+    if (!rawPlayUrl) return null;
+
+    const noWmOrig = rawPlayUrl.replace('/playwm/', '/play/');
+    const noWm1080 = /ratio=\d+p/i.test(noWmOrig)
+      ? noWmOrig.replace(/ratio=\d+p/i, 'ratio=1080p')
+      : noWmOrig;
+    const cover =
+      item?.video?.origin_cover?.url_list?.[0] ||
+      item?.video?.cover?.url_list?.[0] ||
+      '';
+
+    return {
+      videoId,
+      title: (item?.desc || `douyin_${videoId}`).trim(),
+      uploader: item?.author?.nickname || 'Douyin',
+      thumbnail: cover,
+      duration: Math.round(Number(item?.video?.duration || 0) / 1000) || 0,
+      noWm1080,
+      noWmOrig,
+      resolutions: [1080, 720],
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Watermark-free Douyin downloader via mobile share page (iesdouyin.com) + TikWM public API fallback.
+ */
+async function tryDouyinDirectNoWatermark(rawUrl, jobDir, logger = null, { maxHeight = 1080, audioOnly = false } = {}) {
   // Tier A: Mobile iesdouyin share HTML (_ROUTER_DATA JSON embedded directly in mobile share page)
-  if (videoId) {
-    try {
-      logger?.info(`📱 Douyin Direct: Đang bóc link gốc không logo cho ID ${videoId}...`, 22);
-      const shareRes = await fetch(`https://www.iesdouyin.com/share/video/${videoId}/`, {
-        headers: {
-          'User-Agent': MOBILE_UA,
-          Referer: 'https://www.douyin.com/',
-        },
-      });
-      const html = await shareRes.text();
-      const routerMatch = html.match(/window\._ROUTER_DATA\s*=\s*(\{[\s\S]*?\})<\/script>/);
-      if (routerMatch) {
-        const routerJson = JSON.parse(routerMatch[1]);
-        const loader = routerJson?.loaderData || {};
-        const pageKey = Object.keys(loader).find((k) => k.includes('video_') || k.includes('note_'));
-        const item = loader[pageKey]?.videoInfoRes?.item_list?.[0];
-        const rawPlayUrl = item?.video?.play_addr?.url_list?.[0];
-        if (rawPlayUrl) {
-          const noWmUrl = rawPlayUrl.replace('/playwm/', '/play/');
-          const title = item?.desc || `douyin_${videoId}`;
-          const author = item?.author?.nickname || 'Douyin';
-          const cover = item?.video?.cover?.url_list?.[0] || '';
-          const duration = Math.round(Number(item?.video?.duration || 0) / 1000) || 0;
-          const outMp4 = path.join(jobDir, 'source.mp4');
-          await downloadRangeStreamToFile(
-            noWmUrl,
-            { 'User-Agent': MOBILE_UA, Referer: 'https://www.iesdouyin.com/' },
-            outMp4,
-            'Douyin HD (Không Watermark)',
-            logger,
-            28,
-            94
-          );
-          if (fs.existsSync(outMp4) && fs.statSync(outMp4).size > 20_000) {
-            return {
-              meta: { title, duration, uploader: author, thumbnail: cover, platform: 'douyin', videoId },
-              videoPath: outMp4,
-              srtPath: null,
-            };
+  logger?.info('📱 Douyin Direct: Đang bóc link gốc không logo (không cần Cookie trình duyệt)...', 18);
+  const directInfo = await resolveDouyinDirectInfo(rawUrl);
+  if (directInfo) {
+    const tryUrls = Number(maxHeight || 1080) >= 1080 && directInfo.noWm1080 !== directInfo.noWmOrig
+      ? [
+          { url: directInfo.noWm1080, label: 'Douyin 1080p HD (Không Watermark)' },
+          { url: directInfo.noWmOrig, label: 'Douyin HD (Không Watermark)' },
+        ]
+      : [{ url: directInfo.noWmOrig, label: 'Douyin HD (Không Watermark)' }];
+
+    const outMp4 = path.join(jobDir, 'source.mp4');
+    for (const candidate of tryUrls) {
+      try {
+        await downloadRangeStreamToFile(
+          candidate.url,
+          { 'User-Agent': MOBILE_UA, Referer: 'https://www.iesdouyin.com/' },
+          outMp4,
+          candidate.label,
+          logger,
+          24,
+          audioOnly ? 85 : 94
+        );
+        if (fs.existsSync(outMp4) && fs.statSync(outMp4).size > 20_000) {
+          let finalPath = outMp4;
+          if (audioOnly) {
+            const outMp3 = path.join(jobDir, 'audio.mp3');
+            logger?.info('🎵 FFmpeg đang tách âm thanh MP3 320kbps...', 90);
+            await runCmd(FFMPEG_BIN, ['-y', '-i', outMp4, '-vn', '-c:a', 'libmp3lame', '-b:a', '320k', outMp3]);
+            try { fs.unlinkSync(outMp4); } catch {}
+            finalPath = outMp3;
           }
+          return {
+            meta: {
+              title: directInfo.title,
+              duration: directInfo.duration,
+              uploader: directInfo.uploader,
+              thumbnail: directInfo.thumbnail,
+              platform: 'douyin',
+              videoId: directInfo.videoId,
+            },
+            videoPath: finalPath,
+            srtPath: null,
+          };
         }
-      }
-    } catch {}
+      } catch {}
+    }
   }
 
   // Tier B: Public Douyin/TikTok no-watermark resolver fallback
@@ -370,6 +422,22 @@ async function tryDouyinDirectNoWatermark(rawUrl, jobDir, logger = null) {
   return null;
 }
 
+function isBrowserCookieLockError(err) {
+  const msg = String(err?.message || err || '');
+  return /Could not copy .* cookie database|Failed to decrypt with DPAPI/i.test(msg);
+}
+
+function formatFriendlyError(err) {
+  const msg = String(err?.message || err || '');
+  if (isBrowserCookieLockError(msg)) {
+    return (
+      'Trình duyệt Chrome/Edge đang mở nên Windows khóa file Cookie (yt-dlp không đọc trực tiếp được). ' +
+      'Hãy đổi mục Cookie sang "Không cần (Mặc định)" hoặc tắt hẳn Chrome/Edge rồi thử lại (hoặc xuất file cookies.txt).'
+    );
+  }
+  return msg;
+}
+
 function buildCookieArgs(cookieBrowser = '') {
   const b = String(cookieBrowser || '').trim().toLowerCase();
   if (['edge', 'chrome', 'firefox', 'brave', 'opera'].includes(b)) {
@@ -388,15 +456,33 @@ function buildCookieArgs(cookieBrowser = '') {
 export async function inspectVideoInfo(rawInput, { cookieBrowser = '' } = {}) {
   const url = extractAndNormalizeUrl(rawInput);
   const platform = detectPlatform(url);
+
+  // Fast cookieless Douyin inspect FIRST (works even while Chrome/Edge is open!)
+  if (platform === 'douyin') {
+    const dInfo = await resolveDouyinDirectInfo(url);
+    if (dInfo) {
+      return {
+        url,
+        platform,
+        title: dInfo.title,
+        duration: dInfo.duration,
+        uploader: dInfo.uploader,
+        thumbnail: dInfo.thumbnail,
+        resolutions: dInfo.resolutions,
+        webpageUrl: url,
+      };
+    }
+  }
+
   const ytdlp = await ensureYtDlpBinary();
   const cookieArgs = buildCookieArgs(cookieBrowser);
 
-  try {
+  const runInspect = async (extraArgs) => {
     const { stdout } = await runCmd(ytdlp, [
       '--no-check-certificates',
       '--user-agent',
       DESKTOP_UA,
-      ...cookieArgs,
+      ...extraArgs,
       '--dump-single-json',
       '--no-playlist',
       url,
@@ -420,8 +506,20 @@ export async function inspectVideoInfo(rawInput, { cookieBrowser = '' } = {}) {
       resolutions: heights,
       webpageUrl: info.webpage_url || url,
     };
+  };
+
+  try {
+    return await runInspect(cookieArgs);
   } catch (err) {
-    // If Douyin blocked cookieless yt-dlp inspect, try lightweight mobile/API inspect
+    // Auto-retry without browser cookies if Chrome/Edge is open and locking its Cookies SQLite file
+    if (cookieArgs.length && isBrowserCookieLockError(err)) {
+      try {
+        return await runInspect([]);
+      } catch (retryErr) {
+        throw new Error(formatFriendlyError(retryErr));
+      }
+    }
+    // If Douyin blocked cookieless yt-dlp inspect, try lightweight API inspect
     if (platform === 'douyin') {
       try {
         const apiRes = await fetch(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}&hd=1`, {
@@ -442,7 +540,7 @@ export async function inspectVideoInfo(rawInput, { cookieBrowser = '' } = {}) {
         }
       } catch {}
     }
-    throw err;
+    throw new Error(formatFriendlyError(err));
   }
 }
 
@@ -480,16 +578,17 @@ export async function downloadBiliOrDouyin(
   const ytdlp = await ensureYtDlpBinary(logger);
   const cookieArgs = buildCookieArgs(cookieBrowser);
 
-  const commonArgs = [
+  let activeCookieArgs = [...cookieArgs];
+  const getCommonArgs = () => [
     '--no-check-certificates',
     '--user-agent',
     DESKTOP_UA,
-    ...cookieArgs,
+    ...activeCookieArgs,
   ];
 
-  // For Douyin without browser cookies: try fast Direct No-Watermark engine first, or fall back to yt-dlp
-  if (platform === 'douyin' && !audioOnly && !cookieArgs.length) {
-    const directDouyin = await tryDouyinDirectNoWatermark(url, jobDir, logger);
+  // For Douyin: ALWAYS try fast Direct No-Watermark 1080p engine FIRST (works cookieless even while Chrome/Edge is open!)
+  if (platform === 'douyin') {
+    const directDouyin = await tryDouyinDirectNoWatermark(url, jobDir, logger, { maxHeight, audioOnly });
     if (directDouyin) {
       const coverPath = await saveOriginalCoverImage(directDouyin.meta.thumbnail, jobDir);
       logger?.ok(`✅ Đã tải xong video Douyin HD không logo: "${directDouyin.meta.title}"`, 99);
@@ -501,7 +600,7 @@ export async function downloadBiliOrDouyin(
   let parsedInfo = null;
   logger?.info(`🔍 Đang phân tích luồng tải (${platform.toUpperCase()}): ${url}`, 10);
   try {
-    const { stdout } = await runCmd(ytdlp, [...commonArgs, '--dump-single-json', '--no-playlist', url]);
+    const { stdout } = await runCmd(ytdlp, [...getCommonArgs(), '--dump-single-json', '--no-playlist', url]);
     parsedInfo = JSON.parse(stdout);
     meta = {
       title: parsedInfo.title || 'video',
@@ -512,42 +611,58 @@ export async function downloadBiliOrDouyin(
     };
     logger?.ok(`📄 Tìm thấy: "${meta.title}" (${Math.round(meta.duration)}s)`, 16);
   } catch (e) {
-    if (platform === 'douyin') {
-      const fallbackDouyin = await tryDouyinDirectNoWatermark(url, jobDir, logger);
-      if (fallbackDouyin) {
-        const coverPath = await saveOriginalCoverImage(fallbackDouyin.meta.thumbnail, jobDir);
-        return { ...fallbackDouyin, coverPath };
+    if (activeCookieArgs.length && isBrowserCookieLockError(e)) {
+      logger?.warn('⚠️ Chrome/Edge đang mở nên Windows khóa file Cookie → Tự động chuyển sang tải không cần Cookie trình duyệt...', 13);
+      activeCookieArgs = [];
+      try {
+        const { stdout } = await runCmd(ytdlp, [...getCommonArgs(), '--dump-single-json', '--no-playlist', url]);
+        parsedInfo = JSON.parse(stdout);
+        meta = {
+          title: parsedInfo.title || 'video',
+          duration: Number(parsedInfo.duration || 0),
+          uploader: parsedInfo.uploader || parsedInfo.channel || '',
+          thumbnail: parsedInfo.thumbnail || '',
+          platform,
+        };
+        logger?.ok(`📄 Tìm thấy: "${meta.title}" (${Math.round(meta.duration)}s)`, 16);
+      } catch (e2) {
+        logger?.warn(`⚠️ Không đọc trước được JSON (${String(e2.message).slice(0, 90)}), chuyển sang tải trực tiếp...`, 16);
       }
+    } else {
+      logger?.warn(`⚠️ Không đọc trước được JSON (${String(e.message).slice(0, 90)}), chuyển sang tải trực tiếp...`, 16);
     }
-    logger?.warn(`⚠️ Không đọc trước được JSON (${String(e.message).slice(0, 90)}), chuyển sang tải trực tiếp...`, 16);
   }
 
   // Audio-only MP3 extraction mode
   if (audioOnly) {
     const outAudioTpl = path.join(jobDir, 'audio.%(ext)s');
-    await runCmdStream(
-      ytdlp,
-      [
-        ...commonArgs,
-        '--newline',
-        '--no-playlist',
-        '--ffmpeg-location',
-        path.dirname(FFMPEG_BIN),
-        '-x',
-        '--audio-format',
-        'mp3',
-        '--audio-quality',
-        '0',
-        '-o',
-        outAudioTpl,
-        url,
-      ],
-      {},
-      (line) => {
-        const m = line.match(/\[download\]\s+(\d+(?:\.\d+)?)%.*?at\s+(\S+)/);
-        if (m) logger?.stream(`🎵 Đang tải Audio: ${m[1]}% (${m[2]})`, Math.min(94, 20 + Math.round(Number(m[1]) * 0.7)));
-      }
-    );
+    try {
+      await runCmdStream(
+        ytdlp,
+        [
+          ...getCommonArgs(),
+          '--newline',
+          '--no-playlist',
+          '--ffmpeg-location',
+          path.dirname(FFMPEG_BIN),
+          '-x',
+          '--audio-format',
+          'mp3',
+          '--audio-quality',
+          '0',
+          '-o',
+          outAudioTpl,
+          url,
+        ],
+        {},
+        (line) => {
+          const m = line.match(/\[download\]\s+(\d+(?:\.\d+)?)%.*?at\s+(\S+)/);
+          if (m) logger?.stream(`🎵 Đang tải Audio: ${m[1]}% (${m[2]})`, Math.min(94, 20 + Math.round(Number(m[1]) * 0.7)));
+        }
+      );
+    } catch (err) {
+      throw new Error(formatFriendlyError(err));
+    }
     const mp3 = fs.readdirSync(jobDir).find((f) => f.endsWith('.mp3'));
     if (!mp3) throw new Error('Không xuất được file MP3.');
     const coverPath = await saveOriginalCoverImage(meta.thumbnail, jobDir);
@@ -621,7 +736,7 @@ export async function downloadBiliOrDouyin(
     await runCmdStream(
       ytdlp,
       [
-        ...commonArgs,
+        ...getCommonArgs(),
         '--newline',
         '--progress',
         '--no-playlist',
@@ -647,27 +762,13 @@ export async function downloadBiliOrDouyin(
       }
     );
   } catch (err) {
-    if (platform === 'douyin') {
-      const fallbackDouyin = await tryDouyinDirectNoWatermark(url, jobDir, logger);
-      if (fallbackDouyin) {
-        const coverPath = await saveOriginalCoverImage(fallbackDouyin.meta.thumbnail, jobDir);
-        return { ...fallbackDouyin, coverPath };
-      }
-    }
-    throw err;
+    throw new Error(formatFriendlyError(err));
   }
 
   const files = fs.readdirSync(jobDir);
   const videoFile = files.find((f) => f.startsWith('source') && /\.(mp4|mkv|webm|mov)$/i.test(f));
   if (!videoFile) {
-    if (platform === 'douyin') {
-      const fallbackDouyin = await tryDouyinDirectNoWatermark(url, jobDir, logger);
-      if (fallbackDouyin) {
-        const coverPath = await saveOriginalCoverImage(fallbackDouyin.meta.thumbnail, jobDir);
-        return { ...fallbackDouyin, coverPath };
-      }
-    }
-    throw new Error('Không tìm thấy file video sau khi tải. Nếu link Douyin yêu cầu đăng nhập, hãy chọn Cookie trình duyệt (Edge/Chrome).');
+    throw new Error('Không tìm thấy file video sau khi tải. Nếu video yêu cầu đăng nhập, hãy xuất file cookies.txt vào thư mục tool.');
   }
 
   const subFile = files.find((f) => f.endsWith('.srt')) || files.find((f) => f.endsWith('.vtt'));
